@@ -1,0 +1,11 @@
+node_modules/
+.expo/
+.env
+.env.*
+!.env.example
+mobile/ios/
+mobile/android/
+supabase/.temp/
+supabase/.branches/
+supabase/functions/.env
+*.log
