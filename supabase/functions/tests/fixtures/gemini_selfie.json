@@ -1,0 +1,8 @@
+{
+  "candidates": [
+    {
+      "finishReason": "STOP",
+      "content": { "role": "model", "parts": [ { "text": "{\"adult\":\"VERY_UNLIKELY\",\"violence\":\"VERY_UNLIKELY\",\"racy\":\"UNLIKELY\",\"medical\":\"VERY_UNLIKELY\",\"is_item\":false,\"labels\":[{\"description\":\"Clothing\",\"score\":0.7}]}" } ] }
+    }
+  ]
+}

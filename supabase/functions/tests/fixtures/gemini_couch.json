@@ -1,0 +1,8 @@
+{
+  "candidates": [
+    {
+      "finishReason": "STOP",
+      "content": { "role": "model", "parts": [ { "text": "{\"adult\":\"VERY_UNLIKELY\",\"violence\":\"VERY_UNLIKELY\",\"racy\":\"UNLIKELY\",\"medical\":\"VERY_UNLIKELY\",\"is_item\":true,\"labels\":[{\"description\":\"Couch\",\"score\":0.96},{\"description\":\"Furniture\",\"score\":0.9}]}" } ] }
+    }
+  ]
+}

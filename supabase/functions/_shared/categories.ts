@@ -33,6 +33,8 @@ for (const [category, labels] of Object.entries(LABELS_BY_CATEGORY)) {
   for (const label of labels) CATEGORY_BY_LABEL.set(label.toLowerCase(), category as Category)
 }
 
+export const LABEL_VOCABULARY: string[] = Object.values(LABELS_BY_CATEGORY).flat()
+
 export function categoryFromLabels(labels: VisionLabel[]): Category | null {
   for (const label of labels) {
     if (label.score < LIMITS.visionMinLabelScore) continue

@@ -1,3 +1,4 @@
+import { analyzeWithGemini } from './gemini.ts'
 import type { VisionLabel, VisionLikelihood, VisionResult } from './contracts.ts'
 
 const ANNOTATE_URL = 'https://vision.googleapis.com/v1/images:annotate'
@@ -45,7 +46,7 @@ export function parseVisionResponse(json: AnnotateResponse): VisionResult {
   return { safeSearch, labels, unsafe: isUnsafe(safeSearch) }
 }
 
-export async function analyzePhoto(jpegBytes: Uint8Array): Promise<VisionResult> {
+async function analyzeWithGoogleVision(jpegBytes: Uint8Array): Promise<VisionResult> {
   const key = Deno.env.get('GOOGLE_VISION_API_KEY')
   if (!key) throw new Error('vision_key_missing')
 
@@ -71,4 +72,14 @@ export async function analyzePhoto(jpegBytes: Uint8Array): Promise<VisionResult>
   }
   if (!res.ok) throw new Error(`vision_http_${res.status}`)
   return parseVisionResponse(await res.json())
+}
+
+export async function analyzePhoto(jpegBytes: Uint8Array): Promise<VisionResult> {
+  const provider = Deno.env.get('VISION_PROVIDER') || 'google_vision'
+  if (provider === 'google_vision') return await analyzeWithGoogleVision(jpegBytes)
+  if (provider === 'gemini') {
+    const result = await analyzeWithGemini(jpegBytes)
+    return { ...result, unsafe: result.blocked || isUnsafe(result.safeSearch) }
+  }
+  throw new Error('vision_provider_invalid')
 }

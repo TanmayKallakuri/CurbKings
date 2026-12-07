@@ -1,0 +1,8 @@
+{
+  "candidates": [
+    {
+      "finishReason": "STOP",
+      "content": { "role": "model", "parts": [ { "text": "this is not json" } ] }
+    }
+  ]
+}
