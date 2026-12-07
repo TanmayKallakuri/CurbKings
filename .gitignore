@@ -9,3 +9,13 @@ supabase/.temp/
 supabase/.branches/
 supabase/functions/.env
 *.log
+
+# credentials
+*.p8
+*.pem
+*.p12
+*.jks
+*service-account*.json
+*serviceaccount*.json
+google-services.json
+GoogleService-Info.plist
