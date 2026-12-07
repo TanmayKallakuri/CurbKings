@@ -136,3 +136,18 @@ Deno.test('analyzePhoto throws on HTTP failure without leaking the key', async (
     Deno.env.delete('GOOGLE_VISION_API_KEY')
   }
 })
+
+Deno.test('analyzePhoto hides the request URL when the network call fails', async () => {
+  const realFetch = globalThis.fetch
+  globalThis.fetch = ((input: string | URL | Request) =>
+    Promise.reject(new TypeError(`error sending request for url (${String(input)})`))) as typeof fetch
+  Deno.env.set('GOOGLE_VISION_API_KEY', 'secret-key-123')
+  try {
+    const err = await assertRejects(() => analyzePhoto(new Uint8Array([1])))
+    assertEquals((err as Error).message, 'vision_network_error')
+    assert(!String((err as Error).stack).includes('secret-key-123'))
+  } finally {
+    globalThis.fetch = realFetch
+    Deno.env.delete('GOOGLE_VISION_API_KEY')
+  }
+})

@@ -49,19 +49,26 @@ export async function analyzePhoto(jpegBytes: Uint8Array): Promise<VisionResult>
   const key = Deno.env.get('GOOGLE_VISION_API_KEY')
   if (!key) throw new Error('vision_key_missing')
 
-  const res = await fetch(`${ANNOTATE_URL}?key=${encodeURIComponent(key)}`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({
-      requests: [{
-        image: { content: toBase64(jpegBytes) },
-        features: [
-          { type: 'SAFE_SEARCH_DETECTION' },
-          { type: 'LABEL_DETECTION', maxResults: 10 },
-        ],
-      }],
-    }),
-  })
+  const url = Deno.env.get('GOOGLE_VISION_API_URL') || ANNOTATE_URL
+  let res: Response
+  try {
+    res = await fetch(`${url}?key=${encodeURIComponent(key)}`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        requests: [{
+          image: { content: toBase64(jpegBytes) },
+          features: [
+            { type: 'SAFE_SEARCH_DETECTION' },
+            { type: 'LABEL_DETECTION', maxResults: 10 },
+          ],
+        }],
+      }),
+    })
+  } catch {
+    // The runtime's fetch error text can include the request URL, which carries the key.
+    throw new Error('vision_network_error')
+  }
   if (!res.ok) throw new Error(`vision_http_${res.status}`)
   return parseVisionResponse(await res.json())
 }

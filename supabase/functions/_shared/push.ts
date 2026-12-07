@@ -1,7 +1,7 @@
 import type { PushMessage, PushReceipt, PushTicketResult } from './contracts.ts'
 
-const SEND_URL = 'https://exp.host/--/api/v2/push/send'
-const RECEIPTS_URL = 'https://exp.host/--/api/v2/push/getReceipts'
+const EXPO_PUSH_API = 'https://exp.host/--/api/v2/push'
+const pushApi = () => Deno.env.get('EXPO_PUSH_API_URL') || EXPO_PUSH_API
 const SEND_CHUNK = 100
 const RECEIPT_CHUNK = 1000
 
@@ -56,7 +56,7 @@ export async function sendPush(messages: PushMessage[]): Promise<PushTicketResul
   const results: PushTicketResult[] = []
   for (const part of chunk(messages, SEND_CHUNK)) {
     try {
-      const json = await postJson(SEND_URL, part)
+      const json = await postJson(`${pushApi()}/send`, part)
       const data = Array.isArray(json.data) ? (json.data as ExpoEntry[]) : null
       if (!data) throw new Error('Expo response had no ticket data')
       for (let i = 0; i < part.length; i++) results.push(toTicket(data[i]))
@@ -72,7 +72,7 @@ export async function fetchReceipts(ticketIds: string[]): Promise<Record<string,
   const receipts: Record<string, PushReceipt> = {}
   for (const ids of chunk(ticketIds, RECEIPT_CHUNK)) {
     try {
-      const json = await postJson(RECEIPTS_URL, { ids })
+      const json = await postJson(`${pushApi()}/getReceipts`, { ids })
       const data = (json.data ?? {}) as Record<string, ExpoEntry>
       for (const [id, entry] of Object.entries(data)) receipts[id] = toReceipt(entry)
     } catch {
