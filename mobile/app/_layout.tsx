@@ -1,5 +1,215 @@
-import { Stack } from 'expo-router'
+import AsyncStorage from '@react-native-async-storage/async-storage'
+import Constants from 'expo-constants'
+import * as Notifications from 'expo-notifications'
+import { Stack, useRootNavigationState, useRouter } from 'expo-router'
+import { useCallback, useEffect, useRef, useState } from 'react'
+import {
+  ActivityIndicator,
+  Alert,
+  AppState,
+  Platform,
+  Pressable,
+  StyleSheet,
+  Text,
+  View,
+} from 'react-native'
+import { NUDGE_ACTIONS, type PushData } from '@/contracts'
+import { ensureSession, registerDevice, respondNudge, updateMyLocation } from '@/lib/api'
+import { getAttestation, prepareDeviceTrust } from '@/lib/deviceTrust'
+import { getFix } from '@/lib/location'
+import { getPushToken, setupNotificationHandling } from '@/lib/notifications'
+import { supabase } from '@/lib/supabase'
+import { theme } from '@/ui/theme'
+
+const WELCOME_DONE_KEY = 'curb.welcomeDone'
+
+type Destination = '/banned' | '/welcome' | null
+
+async function registerThisDevice(): Promise<Destination> {
+  const authUserId = await ensureSession()
+  await prepareDeviceTrust()
+  await setupNotificationHandling()
+  const pushToken = await getPushToken()
+  const attestation = await getAttestation('register', [authUserId])
+  const result = await registerDevice({
+    platform: Platform.OS === 'ios' ? 'ios' : 'android',
+    pushToken,
+    appVersion: Constants.expoConfig?.version ?? '0',
+    attestation,
+  })
+  if (result.status === 'banned') return '/banned'
+  const welcomeDone = await AsyncStorage.getItem(WELCOME_DONE_KEY)
+  return welcomeDone ? null : '/welcome'
+}
+
+async function refreshLocation(): Promise<void> {
+  try {
+    const fix = await getFix()
+    await updateMyLocation({ p_lat: fix.lat, p_lng: fix.lng })
+  } catch {
+    // Location is optional here; the feed explains missing permission.
+  }
+}
+
+function readPushData(response: Notifications.NotificationResponse): PushData | null {
+  const data = response.notification.request.content.data
+  if (typeof data?.postId !== 'string') return null
+  if (data.type === 'new_post' || data.type === 'nudge') {
+    return { type: data.type, postId: data.postId }
+  }
+  return null
+}
+
+async function answerNudge(postId: string, stillThere: boolean): Promise<void> {
+  try {
+    await respondNudge({ p_post_id: postId, p_still_there: stillThere })
+    Alert.alert(stillThere ? 'Thanks, it stays up.' : "Thanks, it's off the list.")
+  } catch {
+    Alert.alert('Something went wrong', 'Please try again from the post.')
+  }
+}
 
 export default function RootLayout() {
-  return <Stack />
+  const router = useRouter()
+  const navigationKey = useRootNavigationState()?.key
+  const [run, setRun] = useState(0)
+  const [ready, setReady] = useState(false)
+  const [failed, setFailed] = useState(false)
+  const destination = useRef<Destination>(null)
+  const launchResponseKey = useRef<string | null>(null)
+
+  useEffect(() => {
+    let cancelled = false
+    registerThisDevice().then(
+      (next) => {
+        if (cancelled) return
+        destination.current = next
+        setReady(true)
+      },
+      () => {
+        if (!cancelled) setFailed(true)
+      },
+    )
+    return () => {
+      cancelled = true
+    }
+  }, [run])
+
+  function restart() {
+    setReady(false)
+    setFailed(false)
+    setRun((n) => n + 1)
+  }
+
+  useEffect(() => {
+    const { data } = supabase.auth.onAuthStateChange((event) => {
+      if (event === 'SIGNED_OUT') restart()
+    })
+    return () => data.subscription.unsubscribe()
+  }, [])
+
+  useEffect(() => {
+    if (!ready || !navigationKey || !destination.current) return
+    router.replace(destination.current)
+    destination.current = null
+  }, [ready, navigationKey, router])
+
+  useEffect(() => {
+    if (!ready) return
+    refreshLocation()
+    const sub = AppState.addEventListener('change', (state) => {
+      if (state === 'active') refreshLocation()
+    })
+    return () => sub.remove()
+  }, [ready])
+
+  const handleResponse = useCallback(
+    (response: Notifications.NotificationResponse) => {
+      const push = readPushData(response)
+      if (!push) return
+      const action = response.actionIdentifier
+      if (push.type === 'nudge' && action === NUDGE_ACTIONS.yes) {
+        answerNudge(push.postId, true)
+      } else if (push.type === 'nudge' && action === NUDGE_ACTIONS.no) {
+        answerNudge(push.postId, false)
+      } else if (action === Notifications.DEFAULT_ACTION_IDENTIFIER) {
+        router.push(`/post/${push.postId}`)
+      }
+    },
+    [router],
+  )
+
+  useEffect(() => {
+    if (!ready || !navigationKey) return
+    const launch = Notifications.getLastNotificationResponse()
+    if (launch) {
+      launchResponseKey.current = `${launch.notification.request.identifier}:${launch.actionIdentifier}`
+      Notifications.clearLastNotificationResponse()
+      handleResponse(launch)
+    }
+    const sub = Notifications.addNotificationResponseReceivedListener((response) => {
+      const key = `${response.notification.request.identifier}:${response.actionIdentifier}`
+      if (key === launchResponseKey.current) {
+        launchResponseKey.current = null
+        return
+      }
+      handleResponse(response)
+    })
+    return () => sub.remove()
+  }, [ready, navigationKey, handleResponse])
+
+  if (failed) {
+    return (
+      <View style={styles.center}>
+        <Text style={styles.message}>Couldn&apos;t start Curb. Check your connection.</Text>
+        <Pressable style={styles.button} onPress={restart}>
+          <Text style={styles.buttonText}>Try again</Text>
+        </Pressable>
+      </View>
+    )
+  }
+
+  if (!ready) {
+    return (
+      <View style={styles.center}>
+        <ActivityIndicator color={theme.accent} size="large" />
+      </View>
+    )
+  }
+
+  return (
+    <Stack
+      screenOptions={{
+        headerStyle: { backgroundColor: theme.bg },
+        headerTintColor: theme.accent,
+        headerTitleStyle: { color: theme.text },
+        contentStyle: { backgroundColor: theme.bg },
+      }}
+    >
+      <Stack.Screen name="welcome" options={{ headerShown: false, gestureEnabled: false }} />
+      <Stack.Screen name="banned" options={{ headerShown: false, gestureEnabled: false }} />
+      <Stack.Screen name="settings" options={{ title: 'Settings' }} />
+    </Stack>
+  )
 }
+
+const styles = StyleSheet.create({
+  center: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: theme.bg,
+    padding: theme.pad,
+    gap: theme.pad,
+  },
+  message: { color: theme.text, fontSize: 16, textAlign: 'center' },
+  button: {
+    minHeight: theme.tapMin,
+    paddingHorizontal: 28,
+    borderRadius: theme.radius,
+    backgroundColor: theme.accent,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  buttonText: { color: theme.onAccent, fontSize: 17, fontWeight: '600' },
+})
