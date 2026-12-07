@@ -3,6 +3,7 @@ import {
   ActivityIndicator,
   FlatList,
   Linking,
+  Platform,
   Pressable,
   RefreshControl,
   StyleSheet,
@@ -18,6 +19,8 @@ import { PostCard } from '@/ui/PostCard'
 import { theme } from '@/ui/theme'
 
 type Status = 'loading' | 'ready' | 'denied' | 'error'
+
+const RETRY_HINT = Platform.OS === 'web' ? 'Tap Refresh to try again.' : 'Pull down to try again.'
 
 export default function Feed() {
   const router = useRouter()
@@ -70,6 +73,21 @@ export default function Feed() {
       <Stack.Screen
         options={{
           title: 'Curb',
+          headerLeft:
+            Platform.OS === 'web'
+              ? () => (
+                  <Pressable
+                    onPress={refresh}
+                    disabled={refreshing}
+                    accessibilityRole="button"
+                    accessibilityLabel="Refresh"
+                    hitSlop={12}
+                    style={styles.headerButton}
+                  >
+                    <Text style={styles.headerButtonText}>Refresh</Text>
+                  </Pressable>
+                )
+              : undefined,
           headerRight: () => (
             <Pressable
               onPress={() => router.push('/settings')}
@@ -88,9 +106,15 @@ export default function Feed() {
           <Text style={styles.message}>
             Curb needs your location to show freebies near you.
           </Text>
-          <Pressable style={styles.button} onPress={() => Linking.openSettings()}>
-            <Text style={styles.buttonText}>Open settings</Text>
-          </Pressable>
+          {Platform.OS === 'web' ? (
+            <Text style={styles.hint}>
+              Allow location for this site in your browser settings, then tap Refresh.
+            </Text>
+          ) : (
+            <Pressable style={styles.button} onPress={() => Linking.openSettings()}>
+              <Text style={styles.buttonText}>Open settings</Text>
+            </Pressable>
+          )}
         </View>
       ) : status === 'loading' ? (
         <View style={styles.center}>
@@ -110,7 +134,7 @@ export default function Feed() {
           ListEmptyComponent={
             <Text style={styles.message}>
               {status === 'error'
-                ? "Couldn't load posts. Pull down to try again."
+                ? `Couldn't load posts. ${RETRY_HINT}`
                 : 'Nothing nearby right now.'}
             </Text>
           }
@@ -133,6 +157,7 @@ const styles = StyleSheet.create({
   list: { padding: theme.pad, paddingBottom: 140, flexGrow: 1 },
   center: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: theme.pad * 2, gap: 16 },
   message: { fontSize: 17, color: theme.muted, textAlign: 'center', marginTop: 48 },
+  hint: { fontSize: 17, color: theme.muted, textAlign: 'center' },
   button: {
     backgroundColor: theme.accent,
     borderRadius: theme.radius,

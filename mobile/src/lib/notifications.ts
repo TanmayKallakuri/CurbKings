@@ -2,10 +2,11 @@ import Constants from 'expo-constants'
 import * as Device from 'expo-device'
 import * as Notifications from 'expo-notifications'
 import { AndroidImportance } from 'expo-notifications'
+import { Platform } from 'react-native'
 import { ANDROID_CHANNELS, NUDGE_ACTIONS, NUDGE_CATEGORY_ID } from '@/contracts'
 
 export async function getPushToken(): Promise<string | null> {
-  if (!Device.isDevice) return null
+  if (Platform.OS === 'web' || !Device.isDevice) return null
 
   const current = await Notifications.getPermissionsAsync()
   const granted =
@@ -24,6 +25,7 @@ export async function getPushToken(): Promise<string | null> {
 }
 
 export async function setupNotificationHandling(): Promise<void> {
+  if (Platform.OS === 'web') return
   await Notifications.setNotificationChannelAsync(ANDROID_CHANNELS.alerts, {
     name: 'Nearby free items',
     importance: AndroidImportance.HIGH,

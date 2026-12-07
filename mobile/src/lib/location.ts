@@ -1,9 +1,12 @@
 import * as Location from 'expo-location'
+import { Platform } from 'react-native'
 import type { GeoFix } from '@/contracts'
 
 export async function getFix(): Promise<GeoFix> {
   const location = await Location.getCurrentPositionAsync({
     accuracy: Location.Accuracy.High,
+    // expo-location on web defaults the browser's maximumAge to Infinity, which can return an old cached fix.
+    ...(Platform.OS === 'web' ? { maximumAge: 0 } : {}),
   })
   return {
     lat: location.coords.latitude,

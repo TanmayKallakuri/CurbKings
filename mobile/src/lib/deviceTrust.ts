@@ -77,6 +77,7 @@ export async function getAttestation(
   action: 'register' | 'create-post',
   parts: string[],
 ): Promise<DeviceAttestation> {
+  if (Platform.OS === 'web') return { platform: 'web' }
   if (Platform.OS === 'ios') return await iosAttestation()
   return await androidAttestation(action, parts)
 }

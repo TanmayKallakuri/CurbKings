@@ -1,9 +1,10 @@
 import AsyncStorage from '@react-native-async-storage/async-storage'
 import { useEffect, useState } from 'react'
-import { Alert, Linking, Pressable, ScrollView, StyleSheet, Switch, Text, View } from 'react-native'
+import { Linking, Platform, Pressable, ScrollView, StyleSheet, Switch, Text, View } from 'react-native'
 import { CATEGORIES, CATEGORY_NOUN, LIMITS, type Category } from '@/contracts'
 import { deleteMyData, myDevice, updateMySettings } from '@/lib/api'
 import { supabase } from '@/lib/supabase'
+import { confirm, notify } from '@/ui/notify'
 import { theme } from '@/ui/theme'
 
 type Settings = { radiusM: number; categories: Category[]; notifyEnabled: boolean }
@@ -19,6 +20,7 @@ function capitalize(text: string): string {
 }
 
 const switchColors = { false: theme.border, true: theme.accent }
+const webSwitchThumb = Platform.OS === 'web' ? { activeThumbColor: theme.card } : {}
 
 export default function SettingsScreen() {
   const [settings, setSettings] = useState<Settings | null>(null)
@@ -49,7 +51,7 @@ export default function SettingsScreen() {
       })
     } catch {
       setSettings(previous)
-      Alert.alert("Couldn't save", 'Check your connection and try again.')
+      notify("Couldn't save", 'Check your connection and try again.')
     }
   }
 
@@ -61,15 +63,13 @@ export default function SettingsScreen() {
     save({ ...settings, categories })
   }
 
-  function confirmDelete() {
-    Alert.alert(
+  async function confirmDelete() {
+    const confirmed = await confirm(
       'Delete my data?',
       'This removes your posts, photos and settings from Curb. It can\'t be undone.',
-      [
-        { text: 'Cancel', style: 'cancel' },
-        { text: 'Delete', style: 'destructive', onPress: runDelete },
-      ],
+      'Delete',
     )
+    if (confirmed) await runDelete()
   }
 
   async function runDelete() {
@@ -78,7 +78,7 @@ export default function SettingsScreen() {
       await AsyncStorage.clear()
       await supabase.auth.signOut({ scope: 'local' })
     } catch {
-      Alert.alert("Couldn't delete", 'Check your connection and try again.')
+      notify("Couldn't delete", 'Check your connection and try again.')
     }
   }
 
@@ -93,17 +93,23 @@ export default function SettingsScreen() {
   return (
     <ScrollView contentContainerStyle={styles.container}>
       <Text style={styles.heading}>Alerts</Text>
-      <View style={styles.row}>
-        <Text style={styles.rowLabel}>Send me alerts</Text>
-        <Switch
-          value={settings.notifyEnabled}
-          trackColor={switchColors}
-          onValueChange={(notifyEnabled) => save({ ...settings, notifyEnabled })}
-        />
-      </View>
-      <Text style={styles.muted}>
-        Alerts stop if you haven&apos;t opened the app in 7 days.
-      </Text>
+      {Platform.OS === 'web' ? (
+        <Text style={styles.muted}>Alerts aren&apos;t available in the web version yet.</Text>
+      ) : (
+        <>
+          <View style={styles.row}>
+            <Text style={styles.rowLabel}>Send me alerts</Text>
+            <Switch
+              value={settings.notifyEnabled}
+              trackColor={switchColors}
+              onValueChange={(notifyEnabled) => save({ ...settings, notifyEnabled })}
+            />
+          </View>
+          <Text style={styles.muted}>
+            Alerts stop if you haven&apos;t opened the app in 7 days.
+          </Text>
+        </>
+      )}
 
       <Text style={styles.heading}>How far</Text>
       <View style={styles.chips}>
@@ -130,6 +136,7 @@ export default function SettingsScreen() {
           <Switch
             value={settings.categories.includes(category)}
             trackColor={switchColors}
+            {...webSwitchThumb}
             onValueChange={(on) => toggleCategory(category, on)}
           />
         </View>

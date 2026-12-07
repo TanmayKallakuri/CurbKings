@@ -21,6 +21,17 @@
       },
       "predictiveBackGestureEnabled": false
     },
+    "web": {
+      "bundler": "metro",
+      "output": "single",
+      "favicon": "./assets/images/favicon.png",
+      "name": "Curb",
+      "shortName": "Curb",
+      "themeColor": "#B4532A",
+      "backgroundColor": "#FAF7F2",
+      "display": "standalone",
+      "orientation": "portrait"
+    },
     "plugins": [
       "expo-router",
       [

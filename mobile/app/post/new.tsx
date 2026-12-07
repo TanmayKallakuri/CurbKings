@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { Alert, Linking, Pressable, StyleSheet, Text, View } from 'react-native'
+import { Linking, Platform, Pressable, StyleSheet, Text, View } from 'react-native'
 import { Stack, useRouter } from 'expo-router'
 import { CameraView, useCameraPermissions } from 'expo-camera'
 import * as Location from 'expo-location'
@@ -9,6 +9,7 @@ import { createPost, ensureSession, uploadPhoto } from '@/lib/api'
 import { getAttestation } from '@/lib/deviceTrust'
 import { getFix } from '@/lib/location'
 import { preparePhoto } from '@/lib/photo'
+import { notify } from '@/ui/notify'
 import { theme } from '@/ui/theme'
 
 const REJECTION_MESSAGES: Record<CreatePostRejectReason, string> = {
@@ -60,9 +61,17 @@ export default function NewPost() {
     const blocked =
       (!cameraPermission.granted && !cameraPermission.canAskAgain) ||
       (!locationPermission.granted && !locationPermission.canAskAgain)
+    const blockedOnWeb =
+      Platform.OS === 'web' &&
+      (cameraPermission.status === 'denied' || locationPermission.status === 'denied')
     return (
       <View style={[styles.screen, styles.center]}>
         <Text style={styles.message}>Curb needs the camera and your location to post.</Text>
+        {blockedOnWeb ? (
+          <Text style={styles.message}>
+            Allow the camera and location for this site in your browser settings, then try again.
+          </Text>
+        ) : null}
         <Pressable
           style={styles.primary}
           onPress={async () => {
@@ -114,9 +123,9 @@ export default function NewPost() {
       ])
       const response = await createPost({ photoPath, capture: shot.capture, submit, attestation })
       if (response.ok) {
-        Alert.alert('Posted', `Posted. ${response.notified} people nearby were alerted.`, [
-          { text: 'OK', onPress: () => router.back() },
-        ])
+        notify('Posted', `Posted. ${response.notified} people nearby were alerted.`, () =>
+          router.back(),
+        )
         return
       }
       setNotice(REJECTION_MESSAGES[response.reason])

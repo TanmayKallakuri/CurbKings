@@ -1,5 +1,5 @@
 // Generated from shared/contracts.ts. Do not edit.
-export type Platform = 'ios' | 'android'
+export type Platform = 'ios' | 'android' | 'web'
 
 export const CATEGORIES = [
   'furniture', 'electronics', 'kitchen', 'books', 'clothing',
@@ -54,6 +54,7 @@ export type GeoFix = {
 export type DeviceAttestation =
   | { platform: 'ios'; deviceCheckToken: string }
   | { platform: 'android'; integrityToken: string; androidId: string }
+  | { platform: 'web' }
 
 export type AttestAction = 'register' | 'create-post'
 export const requestHashInput = (action: AttestAction, parts: string[]) =>

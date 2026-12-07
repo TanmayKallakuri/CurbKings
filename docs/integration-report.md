@@ -26,7 +26,7 @@ All commands run in this session; results are what I saw.
 | Database tests | `supabase test db` | 10 files, 234 tests, `Result: PASS` (run before and after the integration run) |
 | Type check | `deno check` on all 23 tracked `.ts` files under `supabase/functions` | exit 0 |
 | Lint | `deno lint` on the same 23 files | `Checked 23 files`, no findings |
-| Unit tests | `deno test --allow-env --allow-read tests/` in `supabase/functions` | 73 passed, 0 failed (42 device trust, 23 post, 8 push) |
+| Unit tests | `deno test --allow-env --allow-read tests/` in `supabase/functions` | 74 passed, 0 failed (42 device trust, 24 post, 8 push), counted after the Vision fix below |
 | Mobile types | `npx tsc --noEmit` in `mobile/` | exit 0, no output |
 | Mobile lint | `npx expo lint` in `mobile/` | exit 0, no output |
 | End to end | scripted run, see below | 35 of 35 checks passed |
@@ -92,3 +92,6 @@ These change behavior, so I left them as built.
 ## Added after the pass (orchestrator)
 
 - `supabase/functions/_shared/vision.ts`: a network-level failure of the Vision call now throws a fixed `vision_network_error`. The runtime error text can include the request URL, which carries the API key, so it must not reach the logs. `create-post` still fails closed with a 500. Covered by a new test in `supabase/functions/tests/post_vision.test.ts`.
+  - Checked after the change: `deno check` and `deno lint` clean on 23 files, `deno test --allow-env --allow-read tests/` 74 passed. The end to end flow passed again (21 of 21). With the Vision stub stopped, `create-post` returned 500, no post row was written, and the function log showed only `Error: vision_network_error` with its stack; the key did not appear anywhere in the log.
+  - The key stays in `?key=`. Google's general API key guide shows the `X-goog-api-key` header for REST calls, but the Vision docs only show `?key=` (or OAuth bearer tokens), and I could not confirm the header for `images:annotate` without a live call. Revisit once a real key exists.
+  - The body read (`res.json()`) is still outside the catch. A probe on Deno 2.9.8 found that neither a refused connection nor a connection dropped mid-body ("error reading a body from connection") put the key in the error text. The catch still matters for runtimes whose fetch errors include the URL. The edge runtime's older Deno was not probed.

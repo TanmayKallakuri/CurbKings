@@ -3,7 +3,7 @@ import * as Location from 'expo-location'
 import * as Notifications from 'expo-notifications'
 import { useRouter } from 'expo-router'
 import { useState } from 'react'
-import { Pressable, ScrollView, StyleSheet, Text } from 'react-native'
+import { Platform, Pressable, ScrollView, StyleSheet, Text } from 'react-native'
 import { theme } from '@/ui/theme'
 
 const RULES = [
@@ -21,7 +21,7 @@ export default function Welcome() {
     setBusy(true)
     try {
       await Location.requestForegroundPermissionsAsync()
-      await Notifications.requestPermissionsAsync()
+      if (Platform.OS !== 'web') await Notifications.requestPermissionsAsync()
     } finally {
       await AsyncStorage.setItem('curb.welcomeDone', '1')
       router.replace('/')
@@ -41,7 +41,9 @@ export default function Welcome() {
         <Text style={styles.contact}>Questions or problems? Write to {contactEmail}.</Text>
       ) : null}
       <Text style={styles.contact}>
-        Next, Curb will ask for your location and permission to send alerts.
+        {Platform.OS === 'web'
+          ? 'Next, Curb will ask for your location.'
+          : 'Next, Curb will ask for your location and permission to send alerts.'}
       </Text>
       <Pressable
         style={[styles.button, busy && styles.disabled]}

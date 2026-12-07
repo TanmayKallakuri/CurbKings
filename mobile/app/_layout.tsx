@@ -1,11 +1,11 @@
 import AsyncStorage from '@react-native-async-storage/async-storage'
 import Constants from 'expo-constants'
+import * as Location from 'expo-location'
 import * as Notifications from 'expo-notifications'
 import { Stack, useRootNavigationState, useRouter } from 'expo-router'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import {
   ActivityIndicator,
-  Alert,
   AppState,
   Platform,
   Pressable,
@@ -19,6 +19,7 @@ import { getAttestation, prepareDeviceTrust } from '@/lib/deviceTrust'
 import { getFix } from '@/lib/location'
 import { getPushToken, setupNotificationHandling } from '@/lib/notifications'
 import { supabase } from '@/lib/supabase'
+import { notify } from '@/ui/notify'
 import { theme } from '@/ui/theme'
 
 const WELCOME_DONE_KEY = 'curb.welcomeDone'
@@ -32,7 +33,7 @@ async function registerThisDevice(): Promise<Destination> {
   const pushToken = await getPushToken()
   const attestation = await getAttestation('register', [authUserId])
   const result = await registerDevice({
-    platform: Platform.OS === 'ios' ? 'ios' : 'android',
+    platform: attestation.platform,
     pushToken,
     appVersion: Constants.expoConfig?.version ?? '0',
     attestation,
@@ -44,6 +45,7 @@ async function registerThisDevice(): Promise<Destination> {
 
 async function refreshLocation(): Promise<void> {
   try {
+    if (Platform.OS === 'web' && !(await Location.getForegroundPermissionsAsync()).granted) return
     const fix = await getFix()
     await updateMyLocation({ p_lat: fix.lat, p_lng: fix.lng })
   } catch {
@@ -63,9 +65,9 @@ function readPushData(response: Notifications.NotificationResponse): PushData | 
 async function answerNudge(postId: string, stillThere: boolean): Promise<void> {
   try {
     await respondNudge({ p_post_id: postId, p_still_there: stillThere })
-    Alert.alert(stillThere ? 'Thanks, it stays up.' : "Thanks, it's off the list.")
+    notify(stillThere ? 'Thanks, it stays up.' : "Thanks, it's off the list.")
   } catch {
-    Alert.alert('Something went wrong', 'Please try again from the post.')
+    notify('Something went wrong', 'Please try again from the post.')
   }
 }
 
@@ -140,7 +142,7 @@ export default function RootLayout() {
   )
 
   useEffect(() => {
-    if (!ready || !navigationKey) return
+    if (!ready || !navigationKey || Platform.OS === 'web') return
     const launch = Notifications.getLastNotificationResponse()
     if (launch) {
       launchResponseKey.current = `${launch.notification.request.identifier}:${launch.actionIdentifier}`

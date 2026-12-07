@@ -46,9 +46,9 @@ const REPORT_REASONS: { reason: ReportReason; label: string }[] = [
 
 function mapsUrl(post: NearbyPost): string {
   const { display_lat: lat, display_lng: lng } = post
-  return Platform.OS === 'ios'
-    ? `https://maps.apple.com/?ll=${lat},${lng}&q=Free%20stuff`
-    : `geo:${lat},${lng}?q=${lat},${lng}(Free%20stuff)`
+  return Platform.OS === 'android'
+    ? `geo:${lat},${lng}?q=${lat},${lng}(Free%20stuff)`
+    : `https://maps.apple.com/?ll=${lat},${lng}&q=Free%20stuff`
 }
 
 function parsePost(raw: string | undefined): NearbyPost | null {

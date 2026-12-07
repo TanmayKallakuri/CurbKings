@@ -28,6 +28,7 @@ function parseAttestation(value: unknown): DeviceAttestation | null {
   ) {
     return { platform: 'android', integrityToken: a.integrityToken, androidId: a.androidId }
   }
+  if (a.platform === 'web') return { platform: 'web' }
   return null
 }
 

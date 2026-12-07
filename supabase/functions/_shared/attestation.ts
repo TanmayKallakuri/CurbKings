@@ -116,6 +116,16 @@ export async function verifyAttestation(input: {
   device: { devicecheck_pending_ban: boolean } | null
 }): Promise<AttestationResult> {
   const { action, parts, attestation, device } = input
+  if (attestation.platform === 'web') {
+    return {
+      ok: true,
+      platform: 'web',
+      reason: null,
+      hardwareHash: null,
+      iosBanned: false,
+      iosBanWritten: false,
+    }
+  }
   if (attestation.platform === 'ios') {
     return await verifyIos(action, attestation.deviceCheckToken, device)
   }

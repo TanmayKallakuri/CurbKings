@@ -1,6 +1,7 @@
 import { decode } from 'base64-arraybuffer'
 import * as Crypto from 'expo-crypto'
 import { File } from 'expo-file-system'
+import { Platform } from 'react-native'
 import {
   FUNCTIONS,
   RPC,
@@ -89,12 +90,17 @@ export function deleteMyData(): Promise<void> {
   return rpc(RPC.deleteMyData, {})
 }
 
+async function readPhoto(localUri: string): Promise<ArrayBuffer> {
+  if (Platform.OS === 'web') return await (await fetch(localUri)).arrayBuffer()
+  return decode(await new File(localUri).base64())
+}
+
 export async function uploadPhoto(localUri: string, authUserId: string): Promise<string> {
-  const base64 = await new File(localUri).base64()
+  const photo = await readPhoto(localUri)
   const path = photoPathFor(authUserId, Crypto.randomUUID())
   const { error } = await supabase.storage
     .from(STORAGE_BUCKET)
-    .upload(path, decode(base64), { contentType: 'image/jpeg' })
+    .upload(path, photo, { contentType: 'image/jpeg' })
   if (error) fail(error)
   return path
 }
