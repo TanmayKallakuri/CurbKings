@@ -5,6 +5,7 @@ import type {
   CreatePostRequest,
   CreatePostResponse,
   InternalRpcArgs,
+  Platform,
   PushTicketResult,
 } from '../_shared/contracts.ts'
 import { verifyAttestation } from '../_shared/attestation.ts'
@@ -18,6 +19,7 @@ const PUSH_BATCH = 100
 
 type DeviceRow = {
   id: string
+  platform: Platform
   hardware_hash: string | null
   banned_until: string | null
   devicecheck_pending_ban: boolean
@@ -54,7 +56,7 @@ Deno.serve(
     // 2. device
     const { data: device, error: deviceError } = await admin
       .from('devices')
-      .select('id, hardware_hash, banned_until, devicecheck_pending_ban')
+      .select('id, platform, hardware_hash, banned_until, devicecheck_pending_ban')
       .eq('auth_user_id', authUserId)
       .maybeSingle<DeviceRow>()
     if (deviceError) throw deviceError
@@ -82,6 +84,10 @@ Deno.serve(
     if (locationReason) return reject(locationReason)
 
     // 6. attestation
+    if (attestation.platform !== device.platform) {
+      console.warn('create-post attestation platform does not match the device', device.platform)
+      return reject('integrity_failed')
+    }
     const attested = await verifyAttestation({
       action: 'create-post',
       parts: [authUserId, photoPath, capture.at],

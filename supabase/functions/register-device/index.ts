@@ -2,13 +2,18 @@ import { type SupabaseContext, withSupabase } from 'npm:@supabase/server@1'
 import { verifyAttestation } from '../_shared/attestation.ts'
 import type {
   DeviceAttestation,
+  Platform,
   RegisterDeviceRequest,
   RegisterDeviceResponse,
 } from '../_shared/contracts.ts'
 import { androidBanUntil, iosBanUntil, laterBan } from './bans.ts'
 
 type Admin = SupabaseContext['supabaseAdmin']
-type ExistingDevice = { devicecheck_pending_ban: boolean; banned_until: string | null }
+type ExistingDevice = {
+  platform: Platform
+  devicecheck_pending_ban: boolean
+  banned_until: string | null
+}
 
 const MAX_TOKEN_LENGTH = 16_384
 
@@ -69,10 +74,17 @@ async function register(
 
   const { data: existing, error: loadError } = await admin
     .from('devices')
-    .select('devicecheck_pending_ban, banned_until')
+    .select('platform, devicecheck_pending_ban, banned_until')
     .eq('auth_user_id', authUserId)
     .maybeSingle<ExistingDevice>()
   if (loadError) throw new Error(`Loading device failed: ${loadError.message}`)
+
+  if (existing && existing.platform !== request.platform) {
+    console.warn(
+      `register-device refused a platform change (${existing.platform} to ${request.platform})`,
+    )
+    return Response.json({ error: 'integrity_failed' }, { status: 403 })
+  }
 
   const attestation = await verifyAttestation({
     action: 'register',

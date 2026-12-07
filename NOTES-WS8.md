@@ -40,6 +40,10 @@ The Expo app now also builds as a single page web app that iPhone users can add 
 - **Smaller photos, probably.** expo-camera on web asks the browser for video with no size, so the browser picks one. Chrome's default is 640x480; Safari's is likely the same (not checked on an iPhone). Such photos are re-encoded but not resized, and are smaller than native ones.
 - **Needs HTTPS and a recent browser.** Camera, location and `crypto.randomUUID` need a secure context. Permission checks use the Permissions API (Safari 16 and later); without it the feed shows its error message.
 
+**Platform-switch guard (added after review).** A device row keeps the platform it first registered with. `register-device` answers 403 `integrity_failed` and leaves the row unchanged when the request's platform differs from the stored one, and `create-post` rejects with `integrity_failed` when the attestation's platform differs from the device's. Both checks apply whatever `INTEGRITY_MODE` is, so an iPhone or Android session cannot turn itself into a web device to skip its checks.
+Its limit: a fresh anonymous session can still register as `web` from the start. That stays the owner's decision (see above).
+The guard has no unit test, because both handlers start `Deno.serve` when imported. It was checked against the local stack through the scratch harness, in both `log` and `enforce` mode.
+
 Possible later mitigations (not built): a separate switch to turn web posting off, a captcha or Turnstile check on web posts, or a minimum device age before a web device may post.
 
 ## What a web push workstream would need
