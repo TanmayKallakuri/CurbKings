@@ -1,0 +1,12 @@
+{
+  "responses": [
+    {
+      "safeSearchAnnotation": { "adult": "VERY_UNLIKELY", "spoof": "UNLIKELY", "medical": "VERY_UNLIKELY", "violence": "VERY_UNLIKELY", "racy": "UNLIKELY" },
+      "labelAnnotations": [
+        { "description": "Lampshade", "score": 0.93 },
+        { "description": "Lighting", "score": 0.9 },
+        { "description": "Interior design", "score": 0.7 }
+      ]
+    }
+  ]
+}

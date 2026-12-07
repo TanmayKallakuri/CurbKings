@@ -1,0 +1,13 @@
+{
+  "responses": [
+    {
+      "safeSearchAnnotation": { "adult": "VERY_UNLIKELY", "spoof": "UNLIKELY", "medical": "VERY_UNLIKELY", "violence": "VERY_UNLIKELY", "racy": "UNLIKELY" },
+      "labelAnnotations": [
+        { "description": "Plant", "score": 0.96 },
+        { "description": "Flowerpot", "score": 0.91 },
+        { "description": "Houseplant", "score": 0.88 },
+        { "description": "Road surface", "score": 0.75 }
+      ]
+    }
+  ]
+}

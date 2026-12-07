@@ -1,0 +1,12 @@
+{
+  "responses": [
+    {
+      "safeSearchAnnotation": { "adult": "VERY_UNLIKELY", "spoof": "UNLIKELY", "medical": "VERY_UNLIKELY", "violence": "VERY_UNLIKELY", "racy": "UNLIKELY" },
+      "labelAnnotations": [
+        { "description": "Bicycle", "score": 0.98 },
+        { "description": "Bicycle wheel", "score": 0.96 },
+        { "description": "Tire", "score": 0.9 }
+      ]
+    }
+  ]
+}

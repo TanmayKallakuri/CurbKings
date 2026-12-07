@@ -1,0 +1,13 @@
+{
+  "responses": [
+    {
+      "safeSearchAnnotation": { "adult": "VERY_UNLIKELY", "spoof": "UNLIKELY", "medical": "VERY_UNLIKELY", "violence": "VERY_UNLIKELY", "racy": "UNLIKELY" },
+      "labelAnnotations": [
+        { "description": "Face", "score": 0.99 },
+        { "description": "Smile", "score": 0.95 },
+        { "description": "Head", "score": 0.93 },
+        { "description": "Glasses", "score": 0.8 }
+      ]
+    }
+  ]
+}

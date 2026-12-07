@@ -1,0 +1,13 @@
+{
+  "responses": [
+    {
+      "safeSearchAnnotation": { "adult": "VERY_UNLIKELY", "spoof": "UNLIKELY", "medical": "VERY_UNLIKELY", "violence": "VERY_UNLIKELY", "racy": "UNLIKELY" },
+      "labelAnnotations": [
+        { "mid": "/m/0", "description": "Couch", "score": 0.97, "topicality": 0.97 },
+        { "description": "Furniture", "score": 0.95 },
+        { "description": "Comfort", "score": 0.82 },
+        { "description": "Living room", "score": 0.71 }
+      ]
+    }
+  ]
+}

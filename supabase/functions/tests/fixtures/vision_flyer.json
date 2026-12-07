@@ -1,0 +1,13 @@
+{
+  "responses": [
+    {
+      "safeSearchAnnotation": { "adult": "VERY_UNLIKELY", "spoof": "UNLIKELY", "medical": "VERY_UNLIKELY", "violence": "VERY_UNLIKELY", "racy": "UNLIKELY" },
+      "labelAnnotations": [
+        { "description": "Text", "score": 0.98 },
+        { "description": "Font", "score": 0.92 },
+        { "description": "Poster", "score": 0.88 },
+        { "description": "Paper", "score": 0.8 }
+      ]
+    }
+  ]
+}

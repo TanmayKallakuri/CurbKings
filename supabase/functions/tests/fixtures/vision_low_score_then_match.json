@@ -1,0 +1,12 @@
+{
+  "responses": [
+    {
+      "safeSearchAnnotation": { "adult": "VERY_UNLIKELY", "spoof": "UNLIKELY", "medical": "VERY_UNLIKELY", "violence": "VERY_UNLIKELY", "racy": "UNLIKELY" },
+      "labelAnnotations": [
+        { "description": "Wood", "score": 0.9 },
+        { "description": "Chair", "score": 0.59 },
+        { "description": "Table", "score": 0.61 }
+      ]
+    }
+  ]
+}

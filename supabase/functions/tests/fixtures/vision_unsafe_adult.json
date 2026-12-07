@@ -1,0 +1,10 @@
+{
+  "responses": [
+    {
+      "safeSearchAnnotation": { "adult": "LIKELY", "spoof": "UNLIKELY", "medical": "UNLIKELY", "violence": "UNLIKELY", "racy": "POSSIBLE" },
+      "labelAnnotations": [
+        { "description": "Couch", "score": 0.9 }
+      ]
+    }
+  ]
+}
