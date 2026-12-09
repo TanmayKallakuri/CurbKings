@@ -15,6 +15,7 @@ import {
 } from 'react-native'
 import { NUDGE_ACTIONS, type PushData } from '@/contracts'
 import { ensureSession, registerDevice, respondNudge, updateMyLocation } from '@/lib/api'
+import { errorMessage, isServerError } from '@/lib/apiError'
 import { getAttestation, prepareDeviceTrust } from '@/lib/deviceTrust'
 import { getFix } from '@/lib/location'
 import { getPushToken, setupNotificationHandling } from '@/lib/notifications'
@@ -76,7 +77,7 @@ export default function RootLayout() {
   const navigationKey = useRootNavigationState()?.key
   const [run, setRun] = useState(0)
   const [ready, setReady] = useState(false)
-  const [failed, setFailed] = useState(false)
+  const [failure, setFailure] = useState<string | null>(null)
   const destination = useRef<Destination>(null)
   const launchResponseKey = useRef<string | null>(null)
 
@@ -88,8 +89,9 @@ export default function RootLayout() {
         destination.current = next
         setReady(true)
       },
-      () => {
-        if (!cancelled) setFailed(true)
+      (error) => {
+        if (cancelled) return
+        setFailure(isServerError(error) ? errorMessage(error) : 'Check your connection.')
       },
     )
     return () => {
@@ -99,7 +101,7 @@ export default function RootLayout() {
 
   function restart() {
     setReady(false)
-    setFailed(false)
+    setFailure(null)
     setRun((n) => n + 1)
   }
 
@@ -160,10 +162,10 @@ export default function RootLayout() {
     return () => sub.remove()
   }, [ready, navigationKey, handleResponse])
 
-  if (failed) {
+  if (failure) {
     return (
       <View style={styles.center}>
-        <Text style={styles.message}>Couldn&apos;t start Curb. Check your connection.</Text>
+        <Text style={styles.message}>Couldn&apos;t start Curb. {failure}</Text>
         <Pressable style={styles.button} onPress={restart}>
           <Text style={styles.buttonText}>Try again</Text>
         </Pressable>

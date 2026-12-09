@@ -94,6 +94,13 @@ export type CreatePostResponse =
   | { ok: true; postId: string; category: Category; notified: number }
   | { ok: false; reason: CreatePostRejectReason }
 
+export const FUNCTION_ERROR_CODES = [
+  'bad_request', 'unauthorized', 'device_not_found', 'integrity_failed', 'internal_error',
+  'vision_key_missing', 'gemini_key_missing', 'vision_provider_invalid', 'vision_unavailable',
+] as const
+export type FunctionErrorCode = (typeof FUNCTION_ERROR_CODES)[number]
+export type FunctionErrorBody = { error: FunctionErrorCode }
+
 export type NearbyPost = {
   id: string
   category: Category

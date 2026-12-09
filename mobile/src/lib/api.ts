@@ -18,6 +18,7 @@ import {
   type ReportResult,
   type RpcArgs,
 } from '@/contracts'
+import { toApiError } from './apiError'
 import { supabase } from './supabase'
 
 function fail(error: { message: string }): never {
@@ -26,7 +27,7 @@ function fail(error: { message: string }): never {
 
 async function invoke<Res>(name: string, body: Record<string, unknown>): Promise<Res> {
   const { data, error } = await supabase.functions.invoke<Res>(name, { body })
-  if (error) fail(error)
+  if (error) throw await toApiError(error)
   return data as Res
 }
 

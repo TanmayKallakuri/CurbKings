@@ -1,4 +1,4 @@
-import { withSupabase } from 'npm:@supabase/server@1'
+import { type SupabaseContext, withSupabase } from 'npm:@supabase/server@1'
 import { INTERNAL_RPC, LIMITS, STORAGE_BUCKET } from '../_shared/contracts.ts'
 import type {
   CreatePostRejectReason,
@@ -13,6 +13,7 @@ import { sendPush } from '../_shared/push.ts'
 import { analyzePhoto } from '../_shared/vision.ts'
 import { categoryFromLabels } from '../_shared/categories.ts'
 import { checkLocation } from '../_shared/locationChecks.ts'
+import { errorBody, withErrorBody } from '../_shared/errorBody.ts'
 import { buildAlert } from './alert.ts'
 
 const PUSH_BATCH = 100
@@ -30,7 +31,7 @@ const reject = (reason: CreatePostRejectReason) =>
   Response.json({ ok: false, reason } satisfies CreatePostResponse)
 
 Deno.serve(
-  withSupabase({ auth: 'user' }, async (req, ctx) => {
+  withSupabase({ auth: 'user' }, withErrorBody('create-post', async (req: Request, ctx: SupabaseContext) => {
     const admin = ctx.supabaseAdmin
     const authUserId = ctx.userClaims!.id
     const rpc = <N extends keyof InternalRpcArgs>(name: N, args: InternalRpcArgs[N]) =>
@@ -40,11 +41,11 @@ Deno.serve(
     try {
       body = await req.json()
     } catch {
-      return Response.json({ error: 'bad_request' }, { status: 400 })
+      return errorBody('bad_request', 400)
     }
     const { photoPath, capture, submit, attestation } = body
     if (!photoPath || !capture || !submit || !attestation) {
-      return Response.json({ error: 'bad_request' }, { status: 400 })
+      return errorBody('bad_request', 400)
     }
 
     // 1. posting switch
@@ -60,7 +61,7 @@ Deno.serve(
       .eq('auth_user_id', authUserId)
       .maybeSingle<DeviceRow>()
     if (deviceError) throw deviceError
-    if (!device) return Response.json({ error: 'device_not_found' }, { status: 403 })
+    if (!device) return errorBody('device_not_found', 403)
     if (device.banned_until && new Date(device.banned_until) > new Date()) return reject('banned')
 
     // 3. photo path
@@ -185,5 +186,5 @@ Deno.serve(
 
     // 11. done
     return Response.json({ ok: true, postId, category, notified } satisfies CreatePostResponse)
-  }),
+  })),
 )

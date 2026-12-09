@@ -6,6 +6,7 @@ import type {
   RegisterDeviceRequest,
   RegisterDeviceResponse,
 } from '../_shared/contracts.ts'
+import { errorBody } from '../_shared/errorBody.ts'
 import { androidBanUntil, iosBanUntil, laterBan } from './bans.ts'
 
 type Admin = SupabaseContext['supabaseAdmin']
@@ -83,7 +84,7 @@ async function register(
     console.warn(
       `register-device refused a platform change (${existing.platform} to ${request.platform})`,
     )
-    return Response.json({ error: 'integrity_failed' }, { status: 403 })
+    return errorBody('integrity_failed', 403)
   }
 
   const attestation = await verifyAttestation({
@@ -93,7 +94,7 @@ async function register(
     device: existing,
   })
   if (!attestation.ok) {
-    if (mode === 'enforce') return Response.json({ error: 'integrity_failed' }, { status: 403 })
+    if (mode === 'enforce') return errorBody('integrity_failed', 403)
     console.warn(
       `register-device integrity check failed (${attestation.platform}): ${attestation.reason}`,
     )
@@ -137,10 +138,10 @@ async function register(
 Deno.serve(
   withSupabase({ auth: 'user' }, async (req, ctx) => {
     const authUserId = ctx.userClaims?.id
-    if (!authUserId) return Response.json({ error: 'unauthorized' }, { status: 401 })
+    if (!authUserId) return errorBody('unauthorized', 401)
 
     const request = parseRequest(await req.json().catch(() => null))
-    if (!request) return Response.json({ error: 'bad_request' }, { status: 400 })
+    if (!request) return errorBody('bad_request', 400)
 
     try {
       return await register(ctx.supabaseAdmin, authUserId, request)
@@ -148,7 +149,7 @@ Deno.serve(
       console.error(
         `register-device failed: ${error instanceof Error ? error.message : String(error)}`,
       )
-      return Response.json({ error: 'internal_error' }, { status: 500 })
+      return errorBody('internal_error', 500)
     }
   }),
 )

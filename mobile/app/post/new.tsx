@@ -6,6 +6,7 @@ import * as Location from 'expo-location'
 import { Image } from 'expo-image'
 import { LIMITS, type CreatePostRejectReason, type GeoFix } from '@/contracts'
 import { createPost, ensureSession, uploadPhoto } from '@/lib/api'
+import { errorMessage } from '@/lib/apiError'
 import { getAttestation } from '@/lib/deviceTrust'
 import { getFix } from '@/lib/location'
 import { preparePhoto } from '@/lib/photo'
@@ -129,8 +130,8 @@ export default function NewPost() {
         return
       }
       setNotice(REJECTION_MESSAGES[response.reason])
-    } catch {
-      setNotice('Something went wrong. Check your connection and try again.')
+    } catch (error) {
+      notify("Couldn't post", errorMessage(error))
     } finally {
       setBusy(false)
     }
