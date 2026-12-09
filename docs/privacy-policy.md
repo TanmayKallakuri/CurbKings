@@ -21,7 +21,7 @@ This page says what Curb stores, why, and for how long.
 | Your push notification token. | To send you alerts and the "Is it still there?" reminder. | Until it stops working or you delete your data. |
 | Your last known location when you open the app. One point only. Each time you open the app it replaces the old one. | To decide who gets an alert about a new post. | Replaced on every app open. Removed when you delete your data. |
 | The exact spot where a post was made. | To work out who is in range, and to check that someone tapping "Not here" is really standing near the item. | As long as the post exists. |
-| The photo you post, with location data removed from the file. | To show the item to people nearby. | Deleted 3 days after the post ends. |
+| The photo you post, with location data removed from the file. | To show the item to people nearby. | Deleted 3 days after the post ends. If a post is hidden for breaking the rules, its photo is deleted 7 days after it was hidden. |
 | A scrambled code made from your Android device id (a keyed hash, not the id itself). Android only. | To keep banned devices banned after a reinstall. | As long as the device record or the ban exists. |
 | The result of our photo safety check: the safety ratings and the labels found in the photo. | To fix mistakes and keep records of how photos were checked. | 90 days. |
 | Your settings: alert radius, categories, alerts on or off. | To make the app work the way you set it. | Until you delete your data. |
