@@ -22,7 +22,7 @@ jobs:
       EXPO_PUBLIC_SUPABASE_URL: https://plquehxwipbkcnadugpp.supabase.co
       EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY: sb_publishable_pKHnZiFFU8eIXWktzIluwg_p4bKGUpa
       EXPO_PUBLIC_GOOGLE_CLOUD_PROJECT_NUMBER: ''
-      EXPO_PUBLIC_CONTACT_EMAIL: ''
+      EXPO_PUBLIC_CONTACT_EMAIL: ${{ secrets.CONTACT_EMAIL }}
       EXPO_PUBLIC_PRIVACY_URL: https://github.com/${{ github.repository }}/blob/main/docs/privacy-policy.md
     steps:
       - uses: actions/checkout@v4
