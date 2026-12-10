@@ -46,7 +46,6 @@ Needs the owner's OK to deploy the web build to Vercel's free tier. After that: 
 - Real app icons in place of the Expo placeholder.
 - Raise the anonymous sign-in rate limit before a pilot.
 - Replace the placeholder attestation secrets before setting `INTEGRITY_MODE=enforce`.
-- Mention the new `admin_restore_post` errors in the release checklist.
 - The first post after a deploy took about 13 seconds against about 4 normally; check whether that repeats.
 - Not yet tested for real: removal of a hidden post's photo from storage, push alerts, an iPhone browser.
 

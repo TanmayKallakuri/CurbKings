@@ -94,7 +94,7 @@ Set with `supabase secrets set`. Never paste real values into this file.
 - [ ] Screenshots and icon for both stores.
 - [ ] Confirm the app shows the contact email (welcome, settings, banned) and has Report on every post (App Store guideline 1.2).
 - [ ] Decide about the legal note in SPEC section 9 (reporting apparent child sexual abuse material to NCMEC). Get advice before the public launch.
-- [ ] Plan to check hidden posts once a day (Supabase table editor, then `admin_confirm_report` or `admin_restore_post`).
+- [ ] Plan to check hidden posts once a day (Supabase table editor, then `admin_confirm_report` or `admin_restore_post`). A restore only works for 7 days after the post was hidden. After that `admin_restore_post` fails with `restore_window_passed`, or with `photo_deleted` once the photo is gone, and the post stays hidden.
 
 ## Google Play closed test rule
 
