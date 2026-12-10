@@ -27,8 +27,7 @@ Android push alerts go through Firebase. Free, no card.
 2. At expo.dev: open the curb project, Credentials, Android. Add `app.curb.berkeley` if asked, then upload the file under FCM V1 service account key.
 
 **After that (developer)**
-- Store `google-services.json` as a GitHub Actions secret and write it to `mobile/` during the build, the same way as the contact email.
-- Point `android.googleServicesFile` at it in the app config.
+- Store the contents of `mobile/google-services.json` as the GitHub Actions secret `GOOGLE_SERVICES_JSON`. The build already reads it: the workflow writes the file into `mobile/`, and `mobile/app.config.js` points `android.googleServicesFile` at it whenever the file exists. Without the secret the build still succeeds, with push alerts off.
 - Tag a new APK and test a real push alert between two phones.
 
 ## Then: step 5, host the web app for iPhone
@@ -45,7 +44,6 @@ Needs the owner's OK to deploy the web build to Vercel's free tier. After that: 
 ## Smaller follow-ups
 
 - Real app icons in place of the Expo placeholder.
-- Update the action versions in `.github/workflows/android-apk.yml` (deprecation warnings).
 - Raise the anonymous sign-in rate limit before a pilot.
 - Replace the placeholder attestation secrets before setting `INTEGRITY_MODE=enforce`.
 - Mention the new `admin_restore_post` errors in the release checklist.

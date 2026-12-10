@@ -25,15 +25,15 @@ jobs:
       EXPO_PUBLIC_CONTACT_EMAIL: ${{ secrets.CONTACT_EMAIL }}
       EXPO_PUBLIC_PRIVACY_URL: https://github.com/${{ github.repository }}/blob/main/docs/privacy-policy.md
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version: 22
           cache: npm
           cache-dependency-path: mobile/package-lock.json
 
-      - uses: actions/setup-java@v4
+      - uses: actions/setup-java@v6
         with:
           distribution: temurin
           java-version: 17
@@ -41,6 +41,22 @@ jobs:
       - name: Install dependencies
         working-directory: mobile
         run: npm ci
+
+      # Firebase client file for Android push alerts. Without the secret the
+      # build still succeeds, with push alerts off.
+      - name: Write google-services.json
+        id: firebase
+        env:
+          GOOGLE_SERVICES_JSON: ${{ secrets.GOOGLE_SERVICES_JSON }}
+        run: |
+          if [ -n "$GOOGLE_SERVICES_JSON" ]; then
+            printf '%s' "$GOOGLE_SERVICES_JSON" > mobile/google-services.json
+            node -e "JSON.parse(require('fs').readFileSync('mobile/google-services.json','utf8'))"
+            echo "present=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "::warning::GOOGLE_SERVICES_JSON is not set; Android push alerts are off in this build."
+            echo "present=false" >> "$GITHUB_OUTPUT"
+          fi
 
       - name: Generate the Android project
         working-directory: mobile
@@ -60,7 +76,7 @@ jobs:
           sha256sum "$name" | tee "$name.sha256"
           echo "name=$name" >> "$GITHUB_OUTPUT"
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: curb-android-apk
           path: |
@@ -77,9 +93,12 @@ jobs:
 
           - Signed with the Android debug key, so Android will warn that it comes from an unknown source.
           - Device integrity checks run in log mode; nothing is enforced.
-          - Push alerts are off in this build (no Expo project id yet).
-          - Posting needs the photo screening service to be configured on the backend. Until it is, posting fails and the feed stays empty.
           EOF
+          if [ "${{ steps.firebase.outputs.present }}" = "true" ]; then
+            echo "- Push alerts are on in this build." >> notes.md
+          else
+            echo "- Push alerts are off in this build (no Firebase project yet)." >> notes.md
+          fi
           gh release create "$GITHUB_REF_NAME" \
             "${{ steps.apk.outputs.name }}" "${{ steps.apk.outputs.name }}.sha256" \
             --title "Curb $GITHUB_REF_NAME (Android preview)" \
