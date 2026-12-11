@@ -1,6 +1,6 @@
 # Where we left off
 
-Last updated 2026-12-09. This is the pick-up point for the owner setup. Everything here uses free services only.
+Last updated 2026-12-11. This is the pick-up point for the owner setup. Everything here uses free services only.
 
 ## Done
 
@@ -13,29 +13,25 @@ Last updated 2026-12-09. This is the pick-up point for the owner setup. Everythi
    - The functions return error codes, and the app shows why a post failed.
 5. **APK v0.1.1.** Tagged; the build runs in GitHub Actions and publishes to Releases. Check that it finished.
 
-## Next: step 4, Firebase project (owner)
+## Next: test a real alert (owner)
 
-Android push alerts go through Firebase. Free, no card.
+Firebase was dropped because the console asked for payment. Alerts now go through Web Push in the web app, for Android and iPhone alike. Details in `NOTES-WS10.md`.
 
-**Part A: the app file**
-1. At console.firebase.google.com, create a project named "Curb". Turn Google Analytics off.
-2. Add an Android app with the package name `app.curb.berkeley`, then register it.
-3. Download `google-services.json` and move it into the `mobile/` folder. It is git-ignored.
+The web app is live at https://curb-gray.vercel.app.
 
-**Part B: let Expo send**
-1. In Firebase: Project settings, Service accounts, Generate new private key. This file is a secret; keep it out of the repo and out of chats.
-2. At expo.dev: open the curb project, Credentials, Android. Add `app.curb.berkeley` if asked, then upload the file under FCM V1 service account key.
+1. **Android:** open the link in Chrome, go to Settings, turn on alerts and allow notifications. Optional: Chrome menu, Add to Home screen.
+2. **iPhone:** open the link in Safari, tap Share, Add to Home Screen, open Curb from the Home Screen, then turn on alerts in Settings.
+3. From a second device nearby, post an item. The first device should get "Free ... nearby", and tapping it should open the post.
 
-**After that (developer)**
-- Store the contents of `mobile/google-services.json` as the GitHub Actions secret `GOOGLE_SERVICES_JSON`. The build already reads it: the workflow writes the file into `mobile/`, and `mobile/app.config.js` points `android.googleServicesFile` at it whenever the file exists. Without the secret the build still succeeds, with push alerts off.
-- Tag a new APK and test a real push alert between two phones.
+Not yet tested on a real device: delivery, the iPhone permission prompt, and tap-to-open.
 
-## Then: step 5, host the web app for iPhone
+## Parked: Android push in the native APK
 
-Needs the owner's OK to deploy the web build to Vercel's free tier. After that: web push, so iPhone users get alerts once the site is on their Home Screen.
+Needs a Firebase project (`google-services.json` as the GitHub Actions secret `GOOGLE_SERVICES_JSON`, plus an FCM V1 key uploaded at expo.dev). The build already reads the secret when it exists. Until then the APK has no alerts.
 
 ## Decisions still open
 
+- **Contact email on the web app.** `EXPO_PUBLIC_CONTACT_EMAIL` is not set on Vercel, so the web app shows no contact address. Needs the owner's OK to add it there.
 - **Web clients are trusted without a device check**, so bans on web users do not stick. Proposed: accept for the pilot.
 - **Gemini free tier lets Google use posted photos to improve its products.** Proposed: add one sentence to the privacy policy (wording in `NOTES-WS9.md`).
 - **Location probing.** A script could find a post's exact spot by querying from many points. Proposed: measure from the 100 m grid point.
@@ -48,6 +44,7 @@ Needs the owner's OK to deploy the web build to Vercel's free tier. After that: 
 - Replace the placeholder attestation secrets before setting `INTEGRITY_MODE=enforce`.
 - The first post after a deploy took about 13 seconds against about 4 normally; check whether that repeats.
 - Not yet tested for real: removal of a hidden post's photo from storage, push alerts, an iPhone browser.
+- Mention the web app link and alerts in the README.
 
 ## Skipped because they cost money
 
