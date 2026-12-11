@@ -7,6 +7,11 @@ import type {
   RegisterDeviceResponse,
 } from '../_shared/contracts.ts'
 import { errorBody } from '../_shared/errorBody.ts'
+import {
+  isWebPushToken,
+  MAX_WEB_PUSH_TOKEN_LENGTH,
+  parseWebPushSubscription,
+} from '../_shared/webPush.ts'
 import { androidBanUntil, iosBanUntil, laterBan } from './bans.ts'
 
 type Admin = SupabaseContext['supabaseAdmin']
@@ -44,7 +49,12 @@ function parseRequest(value: unknown): RegisterDeviceRequest | null {
   const attestation = parseAttestation(body.attestation)
   if (!attestation || attestation.platform !== body.platform) return null
   const pushToken = body.pushToken ?? null
-  if (pushToken !== null && !isString(pushToken, 256)) return null
+  if (pushToken !== null) {
+    // Web sends a browser push subscription; phones send an Expo token.
+    const web = attestation.platform === 'web'
+    if (!isString(pushToken, web ? MAX_WEB_PUSH_TOKEN_LENGTH : 256)) return null
+    if (web ? parseWebPushSubscription(pushToken) === null : isWebPushToken(pushToken)) return null
+  }
   if (!isString(body.appVersion, 64)) return null
   return { platform: attestation.platform, pushToken, appVersion: body.appVersion, attestation }
 }

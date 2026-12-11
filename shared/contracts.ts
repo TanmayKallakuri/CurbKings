@@ -201,7 +201,8 @@ export type PushMessage = {
   ttl?: number
 }
 export type PushTicketResult =
-  | { status: 'ok'; id: string }
+  // id is null for web push, which has no receipts to check later
+  | { status: 'ok'; id: string | null }
   | { status: 'error'; message: string; error: string | null }
 export type PushReceipt =
   | { status: 'ok' }

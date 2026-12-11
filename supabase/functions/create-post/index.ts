@@ -9,7 +9,12 @@ import type {
   PushTicketResult,
 } from '../_shared/contracts.ts'
 import { verifyAttestation } from '../_shared/attestation.ts'
-import { sendPush } from '../_shared/push.ts'
+import {
+  clearGoneWebSubscriptions,
+  type GoneSubscription,
+  isGoneWebSubscription,
+  sendPush,
+} from '../_shared/push.ts'
 import { analyzePhoto } from '../_shared/vision.ts'
 import { categoryFromLabels } from '../_shared/categories.ts'
 import { checkLocation } from '../_shared/locationChecks.ts'
@@ -161,6 +166,7 @@ Deno.serve(
 
     let notified = 0
     const logRows: Array<Record<string, unknown>> = []
+    const gone: GoneSubscription[] = []
     const alertTargets = (targets ?? []) as AlertTarget[]
     for (let i = 0; i < alertTargets.length; i += PUSH_BATCH) {
       const batch = alertTargets.slice(i, i + PUSH_BATCH)
@@ -170,6 +176,9 @@ Deno.serve(
       batch.forEach((t, j) => {
         const ticket = tickets[j]
         if (ticket?.status === 'ok') notified++
+        if (isGoneWebSubscription(t.push_token, ticket)) {
+          gone.push({ id: t.device_id, token: t.push_token })
+        }
         logRows.push({
           post_id: postId,
           device_id: t.device_id,
@@ -183,6 +192,8 @@ Deno.serve(
       const { error } = await admin.from('notification_log').insert(logRows)
       if (error) console.error('create-post notification_log insert failed', error.message)
     }
+    const cleared = await clearGoneWebSubscriptions(admin, gone)
+    if (cleared === null) console.error('create-post clearing gone web subscriptions failed')
 
     // 11. done
     return Response.json({ ok: true, postId, category, notified } satisfies CreatePostResponse)

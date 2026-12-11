@@ -7,7 +7,13 @@ import {
   STORAGE_BUCKET,
 } from '../_shared/contracts.ts'
 import type { Category, InternalRpcArgs, PushMessage } from '../_shared/contracts.ts'
-import { fetchReceipts, sendPush } from '../_shared/push.ts'
+import {
+  clearGoneWebSubscriptions,
+  fetchReceipts,
+  type GoneSubscription,
+  isGoneWebSubscription,
+  sendPush,
+} from '../_shared/push.ts'
 
 const MIN = 60_000
 const REMOVE_CHUNK = 100
@@ -59,6 +65,7 @@ Deno.serve(
       const tickets = await sendPush(messages)
 
       const logRows: Record<string, unknown>[] = []
+      const gone: GoneSubscription[] = []
       let failed = false
       for (let i = 0; i < due.length; i++) {
         const row = due[i]
@@ -72,6 +79,9 @@ Deno.serve(
           }
         }
         if (ticket.status === 'ok') counts.nudged++
+        if (isGoneWebSubscription(row.push_token, ticket)) {
+          gone.push({ id: row.device_id, token: row.push_token })
+        }
         logRows.push({
           post_id: row.post_id,
           device_id: row.device_id,
@@ -84,6 +94,9 @@ Deno.serve(
         const { error: logError } = await db.from('notification_log').insert(logRows)
         if (logError) throw logError
       }
+      const cleared = await clearGoneWebSubscriptions(db, gone)
+      if (cleared === null) throw new Error('clearing gone web subscriptions failed')
+      counts.tokensCleared += cleared
       if (failed) throw new Error('mark_nudge_sent failed for some posts')
     })
 
@@ -137,7 +150,7 @@ Deno.serve(
           .in('id', [...staleDevices])
           .select('id')
         if (clearError) failed = true
-        counts.tokensCleared = cleared?.length ?? 0
+        counts.tokensCleared += cleared?.length ?? 0
       }
       if (failed) throw new Error('receipt bookkeeping failed for some rows')
     })
