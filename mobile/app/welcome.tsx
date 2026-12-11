@@ -42,7 +42,7 @@ export default function Welcome() {
       ) : null}
       <Text style={styles.contact}>
         {Platform.OS === 'web'
-          ? 'Next, Curb will ask for your location.'
+          ? 'Next, Curb will ask for your location. You can turn on alerts in Settings.'
           : 'Next, Curb will ask for your location and permission to send alerts.'}
       </Text>
       <Pressable

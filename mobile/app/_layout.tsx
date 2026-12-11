@@ -1,5 +1,4 @@
 import AsyncStorage from '@react-native-async-storage/async-storage'
-import Constants from 'expo-constants'
 import * as Location from 'expo-location'
 import * as Notifications from 'expo-notifications'
 import { Stack, useRootNavigationState, useRouter } from 'expo-router'
@@ -14,11 +13,17 @@ import {
   View,
 } from 'react-native'
 import { NUDGE_ACTIONS, type PushData } from '@/contracts'
-import { ensureSession, registerDevice, respondNudge, updateMyLocation } from '@/lib/api'
+import { ensureSession, respondNudge, updateMyLocation } from '@/lib/api'
 import { errorMessage, isServerError } from '@/lib/apiError'
-import { getAttestation, prepareDeviceTrust } from '@/lib/deviceTrust'
+import { prepareDeviceTrust } from '@/lib/deviceTrust'
 import { getFix } from '@/lib/location'
-import { getPushToken, setupNotificationHandling } from '@/lib/notifications'
+import {
+  getStartupPushToken,
+  webAlertsTurnedOff,
+  registerServiceWorker,
+  setupNotificationHandling,
+} from '@/lib/notifications'
+import { registerWithPushToken } from '@/lib/registration'
 import { supabase } from '@/lib/supabase'
 import { notify } from '@/ui/notify'
 import { theme } from '@/ui/theme'
@@ -31,15 +36,22 @@ async function registerThisDevice(): Promise<Destination> {
   const authUserId = await ensureSession()
   await prepareDeviceTrust()
   await setupNotificationHandling()
-  const pushToken = await getPushToken()
-  const attestation = await getAttestation('register', [authUserId])
-  const result = await registerDevice({
-    platform: attestation.platform,
-    pushToken,
-    appVersion: Constants.expoConfig?.version ?? '0',
-    attestation,
-  })
+  if (Platform.OS === 'web') void registerServiceWorker()
+  const push = await getStartupPushToken()
+  const result = await registerWithPushToken(authUserId, push.token)
   if (result.status === 'banned') return '/banned'
+  push.late?.then(async (update) => {
+    if (!update) return
+    try {
+      // The session may be gone or replaced (Delete my data), or alerts turned off, by now.
+      const current = (await supabase.auth.getSession()).data.session?.user.id
+      if (current !== authUserId) return
+      if (update.token && (await webAlertsTurnedOff())) return
+      await registerWithPushToken(authUserId, update.token)
+    } catch {
+      // The next launch sends the token again.
+    }
+  })
   const welcomeDone = await AsyncStorage.getItem(WELCOME_DONE_KEY)
   return welcomeDone ? null : '/welcome'
 }

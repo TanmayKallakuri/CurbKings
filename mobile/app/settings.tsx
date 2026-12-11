@@ -1,8 +1,27 @@
 import AsyncStorage from '@react-native-async-storage/async-storage'
-import { useEffect, useState } from 'react'
-import { Linking, Platform, Pressable, ScrollView, StyleSheet, Switch, Text, View } from 'react-native'
+import { useEffect, useRef, useState } from 'react'
+import {
+  AppState,
+  Linking,
+  Platform,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Switch,
+  Text,
+  View,
+} from 'react-native'
 import { CATEGORIES, CATEGORY_NOUN, LIMITS, type Category } from '@/contracts'
-import { deleteMyData, myDevice, updateMySettings } from '@/lib/api'
+import { deleteMyData, ensureSession, myDevice, updateMySettings } from '@/lib/api'
+import {
+  disableWebPush,
+  enableWebPush,
+  getWebPushState,
+  markWebAlertsOff,
+  type WebPushFailure,
+  type WebPushState,
+} from '@/lib/notifications'
+import { registerWithPushToken } from '@/lib/registration'
 import { supabase } from '@/lib/supabase'
 import { confirm, notify } from '@/ui/notify'
 import { theme } from '@/ui/theme'
@@ -19,12 +38,29 @@ function capitalize(text: string): string {
   return text.charAt(0).toUpperCase() + text.slice(1)
 }
 
+const WEB_STATE_TEXT: Record<Exclude<WebPushState, 'on' | 'off'>, string> = {
+  needs_install:
+    'To get alerts on iPhone, add Curb to your Home Screen: tap Share, then Add to Home Screen, and open Curb from there.',
+  denied:
+    "Alerts are blocked for this site. Allow notifications in your browser's site settings, then come back.",
+  unsupported: "This browser doesn't support alerts.",
+}
+
+const WEB_FAILURE_TEXT: Record<Exclude<WebPushFailure, 'denied' | 'needs_install' | 'unsupported'>, string> = {
+  dismissed: 'Alerts stay off until you allow notifications.',
+  failed: "Couldn't turn on alerts. Check your connection and try again.",
+}
+
 const switchColors = { false: theme.border, true: theme.accent }
 const webSwitchThumb = Platform.OS === 'web' ? { activeThumbColor: theme.card } : {}
 
 export default function SettingsScreen() {
   const [settings, setSettings] = useState<Settings | null>(null)
   const [loadFailed, setLoadFailed] = useState(false)
+  const [webState, setWebState] = useState<WebPushState | null>(null)
+  const [webBusy, setWebBusy] = useState(false)
+  const webToggling = useRef(false)
+  const [webProblem, setWebProblem] = useState<string | null>(null)
   const contactEmail = process.env.EXPO_PUBLIC_CONTACT_EMAIL
   const privacyUrl = process.env.EXPO_PUBLIC_PRIVACY_URL
 
@@ -40,7 +76,26 @@ export default function SettingsScreen() {
     )
   }, [])
 
-  async function save(next: Settings) {
+  useEffect(() => {
+    if (Platform.OS !== 'web') return
+    let cancelled = false
+    const refresh = () => {
+      getWebPushState().then((state) => {
+        if (!cancelled) setWebState(state)
+      })
+    }
+    refresh()
+    // The user may change the site's notification setting and come back.
+    const sub = AppState.addEventListener('change', (state) => {
+      if (state === 'active') refresh()
+    })
+    return () => {
+      cancelled = true
+      sub.remove()
+    }
+  }, [])
+
+  async function save(next: Settings): Promise<boolean> {
     const previous = settings
     setSettings(next)
     try {
@@ -49,9 +104,61 @@ export default function SettingsScreen() {
         p_categories: next.categories,
         p_notify_enabled: next.notifyEnabled,
       })
+      return true
     } catch {
       setSettings(previous)
       notify("Couldn't save", 'Check your connection and try again.')
+      return false
+    }
+  }
+
+  async function turnWebAlertsOn(current: Settings) {
+    // Must be the first call in the tap: Safari only prompts inside the user gesture.
+    const result = await enableWebPush()
+    if (!result.ok) {
+      if (result.reason === 'dismissed' || result.reason === 'failed') {
+        setWebProblem(WEB_FAILURE_TEXT[result.reason])
+      }
+      return
+    }
+    try {
+      await registerWithPushToken(await ensureSession(), result.token)
+    } catch {
+      // The server never got the subscription, so drop it and leave the switch off.
+      await disableWebPush()
+      setWebProblem(WEB_FAILURE_TEXT.failed)
+      return
+    }
+    if (await save({ ...current, notifyEnabled: true })) return
+    await disableWebPush()
+    try {
+      await registerWithPushToken(await ensureSession(), null)
+    } catch {
+      // Alerts are still off on the server; the next launch sends the empty token again.
+    }
+  }
+
+  async function turnWebAlertsOff(current: Settings) {
+    if (!(await save({ ...current, notifyEnabled: false }))) return
+    await disableWebPush()
+    try {
+      await registerWithPushToken(await ensureSession(), null)
+    } catch {
+      // Alerts are already off on the server; the next launch sends the empty token again.
+    }
+  }
+
+  async function toggleWebAlerts(on: boolean) {
+    if (!settings || webToggling.current) return
+    webToggling.current = true
+    setWebBusy(true)
+    setWebProblem(null)
+    try {
+      await (on ? turnWebAlertsOn(settings) : turnWebAlertsOff(settings))
+    } finally {
+      setWebState(await getWebPushState())
+      webToggling.current = false
+      setWebBusy(false)
     }
   }
 
@@ -75,7 +182,10 @@ export default function SettingsScreen() {
   async function runDelete() {
     try {
       await deleteMyData()
+      // Unsubscribe and keep the opt-out past the clear, so the fresh device starts with alerts off.
+      if (Platform.OS === 'web') await disableWebPush()
       await AsyncStorage.clear()
+      await markWebAlertsOff()
       await supabase.auth.signOut({ scope: 'local' })
     } catch {
       notify("Couldn't delete", 'Check your connection and try again.')
@@ -94,7 +204,26 @@ export default function SettingsScreen() {
     <ScrollView contentContainerStyle={styles.container}>
       <Text style={styles.heading}>Alerts</Text>
       {Platform.OS === 'web' ? (
-        <Text style={styles.muted}>Alerts aren&apos;t available in the web version yet.</Text>
+        webState === 'on' || webState === 'off' ? (
+          <>
+            <View style={styles.row}>
+              <Text style={styles.rowLabel}>Send me alerts</Text>
+              <Switch
+                value={settings.notifyEnabled && webState === 'on'}
+                disabled={webBusy}
+                trackColor={switchColors}
+                {...webSwitchThumb}
+                onValueChange={toggleWebAlerts}
+              />
+            </View>
+            {webProblem ? <Text style={styles.muted}>{webProblem}</Text> : null}
+            <Text style={styles.muted}>
+              Alerts stop if you haven&apos;t opened Curb in 7 days.
+            </Text>
+          </>
+        ) : webState ? (
+          <Text style={styles.muted}>{WEB_STATE_TEXT[webState]}</Text>
+        ) : null
       ) : (
         <>
           <View style={styles.row}>
@@ -102,7 +231,9 @@ export default function SettingsScreen() {
             <Switch
               value={settings.notifyEnabled}
               trackColor={switchColors}
-              onValueChange={(notifyEnabled) => save({ ...settings, notifyEnabled })}
+              onValueChange={(notifyEnabled) => {
+                save({ ...settings, notifyEnabled })
+              }}
             />
           </View>
           <Text style={styles.muted}>
